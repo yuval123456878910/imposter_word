@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b090a">
+<title>המתחזה – משחק מילים</title>
+<style>
+  :root {
+    --black: #0b090a;
+    --night: #161a1d;
+    --blood: #660708;
+    --crimson: #a4161a;
+    --red: #ba181b;
+    --bright: #e5383b;
+    --silver: #b1a7a6;
+    --light: #d3d3d3;
+    --smoke: #f5f3f4;
+    --white: #ffffff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(ellipse at top, var(--night) 0%, var(--black) 70%);
+    color: var(--smoke);
+    font-family: "Rubik", "Assistant", "Segoe UI", Arial, sans-serif;
+    display: flex; justify-content: center;
+    -webkit-user-select: none; user-select: none;
+  }
+  main {
+    width: 100%; max-width: 460px; min-height: 100%;
+    padding: 28px 20px 32px;
+    display: flex; flex-direction: column;
+  }
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 {
+    margin: 0; font-size: 2.4rem; letter-spacing: 1px; color: var(--white);
+  }
+  header h1 span { color: var(--bright); }
+  header p { margin: 6px 0 0; color: var(--silver); font-size: .95rem; }
+
+  .screen { display: none; flex: 1; flex-direction: column; gap: 18px; }
+  .screen.active { display: flex; }
+
+  .panel {
+    background: var(--night);
+    border: 1px solid #2a2f33;
+    border-radius: 18px;
+    padding: 20px;
+  }
+  .label { color: var(--silver); font-size: .9rem; margin-bottom: 10px; display: block; }
+
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .stepper button {
+    width: 56px; height: 56px; border-radius: 14px; border: none;
+    background: var(--blood); color: var(--white); font-size: 1.8rem; cursor: pointer;
+  }
+  .stepper button:active { background: var(--crimson); }
+  .stepper button:disabled { opacity: .35; }
+  .stepper .value { font-size: 2.6rem; font-weight: 700; color: var(--white); min-width: 70px; text-align: center; }
+
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+  .toggle input { display: none; }
+  .toggle .track {
+    width: 52px; height: 30px; border-radius: 15px; background: #2a2f33; position: relative; flex-shrink: 0;
+    transition: background .2s;
+  }
+  .toggle .track::after {
+    content: ""; position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--light); transition: right .2s;
+  }
+  .toggle input:checked + .track { background: var(--red); }
+  .toggle input:checked + .track::after { right: 25px; background: var(--white); }
+  .toggle .text { color: var(--light); }
+
+  .btn {
+    width: 100%; padding: 18px; border-radius: 16px; border: none; cursor: pointer;
+    font: inherit; font-size: 1.2rem; font-weight: 700;
+    background: linear-gradient(180deg, var(--bright), var(--red));
+    color: var(--white);
+    box-shadow: 0 6px 20px rgba(186, 24, 27, .35);
+  }
+  .btn:active { transform: translateY(1px); background: var(--crimson); }
+  .btn.secondary { background: transparent; border: 2px solid var(--silver); color: var(--light); box-shadow: none; }
+  .btn.secondary:active { background: #2a2f33; }
+  .btn:disabled { opacity: .3; box-shadow: none; }
+  .spacer { flex: 1; }
+
+  /* מסך העברה */
+  .turn-title { text-align: center; }
+  .turn-title .small { color: var(--silver); font-size: 1rem; }
+  .turn-title .big { font-size: 2.6rem; font-weight: 800; color: var(--white); margin-top: 4px; }
+  .progress { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .progress i { width: 10px; height: 10px; border-radius: 50%; background: #2a2f33; }
+  .progress i.done { background: var(--silver); }
+  .progress i.now { background: var(--bright); }
+
+  .card {
+    position: relative; border-radius: 22px; min-height: 260px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    background: repeating-linear-gradient(45deg, var(--night) 0 14px, #1b1f22 14px 28px);
+    border: 2px dashed #3a3f43; padding: 24px; overflow: hidden;
+  }
+  .card .hidden-msg { color: var(--silver); font-size: 1.1rem; line-height: 1.6; }
+  .card .hidden-msg .lock { font-size: 2.6rem; display: block; margin-bottom: 8px; }
+  .card .role { display: none; }
+  .card.revealed { border: 2px solid var(--silver); background: var(--smoke); color: var(--black); }
+  .card.revealed.imposter { background: linear-gradient(160deg, var(--crimson), var(--blood)); border-color: var(--bright); color: var(--white); }
+  .card.revealed .hidden-msg { display: none; }
+  .card.revealed .role { display: block; }
+  .role .tag { font-size: 1rem; letter-spacing: 1px; opacity: .75; }
+  .role .main { font-size: 2.6rem; font-weight: 800; margin: 8px 0; word-break: break-word; }
+  .role .hint { font-size: 1rem; opacity: .85; }
+
+  .hold {
+    width: 100%; padding: 22px; border-radius: 18px; border: none; cursor: pointer;
+    font: inherit; font-size: 1.25rem; font-weight: 700;
+    background: var(--night); color: var(--white); border: 2px solid var(--red);
+    touch-action: none;
+  }
+  .hold.pressing { background: var(--red); }
+  .note { text-align: center; color: var(--silver); font-size: .9rem; margin: 0; }
+
+  /* מסך סיום */
+  .center { text-align: center; }
+  .starter { font-size: 1.1rem; color: var(--light); }
+  .starter b { color: var(--bright); font-size: 1.6rem; display: block; margin-top: 6px; }
+  .answer { display: none; }
+  .answer.show { display: block; }
+  .answer .k { color: var(--silver); font-size: .95rem; }
+  .answer .v { font-size: 2rem; font-weight: 800; color: var(--white); margin: 4px 0 14px; }
+  .answer .v.red { color: var(--bright); }
+
+  .error { color: var(--bright); text-align: center; font-size: .9rem; min-height: 1em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>ה<span>מתחזה</span></h1>
+    <p>כולם יודעים את המילה. חוץ מאחד.</p>
+  </header>
+
+  <!-- הגדרות -->
+  <section class="screen active" id="setup">
+    <div class="panel">
+      <span class="label">מספר שחקנים</span>
+      <div class="stepper">
+        <button type="button" id="playersMinus" aria-label="פחות">−</button>
+        <div class="value" id="playersVal">4</div>
+        <button type="button" id="playersPlus" aria-label="יותר">+</button>
+      </div>
+    </div>
+    <div class="panel">
+      <span class="label">מספר מתחזים</span>
+      <div class="stepper">
+        <button type="button" id="impMinus" aria-label="פחות">−</button>
+        <div class="value" id="impVal">1</div>
+        <button type="button" id="impPlus" aria-label="יותר">+</button>
+      </div>
+    </div>
+    <div class="panel">
+      <label class="toggle">
+        <span class="text">רמז למתחזה: להראות לו את הקטגוריה</span>
+        <input type="checkbox" id="hintToggle">
+        <span class="track"></span>
+      </label>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="startBtn">התחל משחק</button>
+  </section>
+
+  <!-- תור של שחקן -->
+  <section class="screen" id="turn">
+    <div class="progress" id="progress"></div>
+    <div class="turn-title">
+      <div class="small">העבירו את המכשיר ל־</div>
+      <div class="big" id="turnName">שחקן 1</div>
+    </div>
+    <div class="card" id="card">
+      <div class="hidden-msg"><span class="lock">🔒</span>רק <b id="cardName">שחקן 1</b> מסתכל עכשיו.<br>לחץ והחזק את הכפתור כדי לראות.</div>
+      <div class="role" id="role"></div>
+    </div>
+    <button class="hold" id="holdBtn">לחץ והחזק כדי לגלות</button>
+    <p class="note">כשתעזוב – הכרטיס יוסתר שוב</p>
+    <div class="spacer"></div>
+    <button class="btn" id="nextBtn" disabled>ראיתי – העבר הלאה</button>
+  </section>
+
+  <!-- כולם ראו -->
+  <section class="screen" id="done">
+    <div class="panel center">
+      <div style="font-size:2.4rem">🕵️</div>
+      <h2 style="margin:6px 0 10px;color:var(--white)">כולם ראו!</h2>
+      <div class="starter">מי מתחיל לתאר?<b id="starter">שחקן 1</b></div>
+    </div>
+    <div class="panel center answer" id="answer">
+      <div class="k" id="impLabel">המתחזה</div>
+      <div class="v red" id="impWho"></div>
+      <div class="k">המילה הייתה</div>
+      <div class="v" id="secretWord"></div>
+      <div class="k" id="catLine"></div>
+    </div>
+    <div class="error" id="err"></div>
+    <div class="spacer"></div>
+    <button class="btn secondary" id="revealBtn">חשוף את המתחזה</button>
+    <button class="btn" id="againBtn">סיבוב חדש</button>
+    <button class="btn secondary" id="settingsBtn">שינוי הגדרות</button>
+  </section>
+</main>
+
+<script src="words.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const MIN_PLAYERS = 3, MAX_PLAYERS = 20;
+
+  const state = {
+    players: Number(localStorage.getItem("imp_players")) || 4,
+    imposters: Number(localStorage.getItem("imp_imposters")) || 1,
+    hint: localStorage.getItem("imp_hint") === "1",
+    round: null,
+    current: 0,
+    seen: false,
+    recent: JSON.parse(localStorage.getItem("imp_recent") || "[]")
+  };
+
+  // אקראיות קריפטוגרפית
+  function rand(n) {
+    const a = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / n) * n;
+    do { crypto.getRandomValues(a); } while (a[0] >= limit);
+    return a[0] % n;
+  }
+
+  function maxImposters(p) { return Math.max(1, Math.floor((p - 1) / 2)); }
+
+  function renderSetup() {
+    state.imposters = Math.min(state.imposters, maxImposters(state.players));
+    $("playersVal").textContent = state.players;
+    $("impVal").textContent = state.imposters;
+    $("playersMinus").disabled = state.players <= MIN_PLAYERS;
+    $("playersPlus").disabled = state.players >= MAX_PLAYERS;
+    $("impMinus").disabled = state.imposters <= 1;
+    $("impPlus").disabled = state.imposters >= maxImposters(state.players);
+    $("hintToggle").checked = state.hint;
+  }
+
+  function saveSettings() {
+    localStorage.setItem("imp_players", state.players);
+    localStorage.setItem("imp_imposters", state.imposters);
+    localStorage.setItem("imp_hint", state.hint ? "1" : "0");
+  }
+
+  function show(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+    window.scrollTo(0, 0);
+  }
+
+  // בחירת שם עצם אקראי מהמילון, בלי לחזור על מילים אחרונות
+  function pickWord() {
+    const all = [];
+    for (const [cat, list] of Object.entries(window.HEBREW_NOUNS)) list.forEach(w => all.push({ word: w, cat }));
+    let pick, tries = 0;
+    do { pick = all[rand(all.length)]; } while (state.recent.includes(pick.word) && ++tries < 50);
+    state.recent.push(pick.word);
+    state.recent = state.recent.slice(-40);
+    localStorage.setItem("imp_recent", JSON.stringify(state.recent));
+    return pick;
+  }
+
+  function pickImposters(players, count) {
+    const idx = [...Array(players).keys()];
+    for (let i = idx.length - 1; i > 0; i--) { const j = rand(i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    return new Set(idx.slice(0, count));
+  }
+
+  function startRound() {
+    const { word, cat } = pickWord();
+    state.round = {
+      word, cat,
+      imposters: pickImposters(state.players, state.imposters),
+      starter: rand(state.players)
+    };
+    state.current = 0;
+    $("answer").classList.remove("show");
+    $("revealBtn").style.display = "";
+    showTurn();
+  }
+
+  function showTurn() {
+    const i = state.current;
+    const name = "שחקן " + (i + 1);
+    state.seen = false;
+    hideCard();
+    $("role").innerHTML = "";
+    $("turnName").textContent = name;
+    $("cardName").textContent = name;
+    $("nextBtn").disabled = true;
+    $("nextBtn").textContent = i === state.players - 1 ? "ראיתי – סיום" : "ראיתי – העבר הלאה";
+    $("progress").innerHTML = Array.from({ length: state.players }, (_, k) =>
+      `<i class="${k < i ? "done" : k === i ? "now" : ""}"></i>`).join("");
+    show("turn");
+  }
+
+  function fillRole() {
+    const r = state.round, card = $("card"), isImp = r.imposters.has(state.current);
+    card.classList.toggle("imposter", isImp);
+    if (isImp) {
+      $("role").innerHTML =
+        `<div class="tag">התפקיד שלך</div><div class="main">אתה המתחזה!</div>` +
+        `<div class="hint">${state.hint ? "קטגוריה: " + r.cat : "נסה להבין מה המילה בלי להיחשף"}</div>`;
+    } else {
+      $("role").innerHTML =
+        `<div class="tag">אתה תמים – המילה היא</div><div class="main">${r.word}</div>` +
+        `<div class="hint">אל תגלה אותה ישירות</div>`;
+    }
+  }
+
+  function revealCard() {
+    fillRole();
+    $("card").classList.add("revealed");
+    $("holdBtn").classList.add("pressing");
+    $("holdBtn").textContent = "עזוב כדי להסתיר";
+    state.seen = true;
+  }
+  function hideCard() {
+    $("card").classList.remove("revealed", "imposter");
+    $("role").innerHTML = ""; // לא משאירים את המילה ב-DOM
+    $("holdBtn").classList.remove("pressing");
+    $("holdBtn").textContent = "לחץ והחזק כדי לגלות";
+    if (state.seen) $("nextBtn").disabled = false;
+  }
+
+  // לחיצה והחזקה
+  const hold = $("holdBtn");
+  hold.addEventListener("pointerdown", (e) => { e.preventDefault(); hold.setPointerCapture(e.pointerId); revealCard(); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => hold.addEventListener(ev, hideCard));
+  hold.addEventListener("contextmenu", (e) => e.preventDefault());
+  hold.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); revealCard(); } });
+  hold.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") hideCard(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hideCard(); });
+
+  $("nextBtn").addEventListener("click", () => {
+    if (!state.seen) return;
+    if (state.current < state.players - 1) { state.current++; showTurn(); }
+    else showDone();
+  });
+
+  function showDone() {
+    $("starter").textContent = "שחקן " + (state.round.starter + 1);
+    show("done");
+  }
+
+  $("revealBtn").addEventListener("click", () => {
+    if (!confirm("לחשוף את המתחזה לכולם?")) return;
+    const r = state.round;
+    const who = [...r.imposters].sort((a, b) => a - b).map(i => "שחקן " + (i + 1));
+    $("impLabel").textContent = who.length > 1 ? "המתחזים" : "המתחזה";
+    $("impWho").textContent = who.join(", ");
+    $("secretWord").textContent = r.word;
+    $("catLine").textContent = "קטגוריה: " + r.cat;
+    $("answer").classList.add("show");
+    $("revealBtn").style.display = "none";
+  });
+
+  $("againBtn").addEventListener("click", startRound);
+  $("settingsBtn").addEventListener("click", () => { renderSetup(); show("setup"); });
+
+  $("playersMinus").addEventListener("click", () => { state.players = Math.max(MIN_PLAYERS, state.players - 1); renderSetup(); });
+  $("playersPlus").addEventListener("click", () => { state.players = Math.min(MAX_PLAYERS, state.players + 1); renderSetup(); });
+  $("impMinus").addEventListener("click", () => { state.imposters = Math.max(1, state.imposters - 1); renderSetup(); });
+  $("impPlus").addEventListener("click", () => { state.imposters = Math.min(maxImposters(state.players), state.imposters + 1); renderSetup(); });
+  $("hintToggle").addEventListener("change", (e) => { state.hint = e.target.checked; });
+
+  $("startBtn").addEventListener("click", () => { saveSettings(); startRound(); });
+
+  renderSetup();
+})();
+</script>
+</body>
+</html>
